@@ -2,14 +2,17 @@ package main
 
 import "sort"
 
-var yoloClasses = []string{
-	"cell",
-}
+const (
+	confThreshold = 0.25 // same thresholds as the Python reference pipeline
+	iouThreshold  = 0.45
+	numAnchors    = 8400
+)
 
 type boundingBox struct {
 	x1, y1, x2, y2 float32
-	confidence     float32
-	label          string
+	confidence     float32 // YOLO detection score
+	classProb      float32 // DenseNet121 output (sigmoid)
+	class          int     // 1 if classProb > 0.5, else 0
 }
 
 func (b *boundingBox) iou(other *boundingBox) float32 {
@@ -25,84 +28,47 @@ func (b *boundingBox) iou(other *boundingBox) float32 {
 	return interArea / (box1Area + box2Area - interArea)
 }
 
-func max(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func min(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
+// processOutput decodes the 1x5x8400 YOLOv8 output (cx, cy, w, h, score),
+// scales boxes back to the original image size, and applies non-max
+// suppression.
 func processOutput(output []float32, originalWidth, originalHeight int) []boundingBox {
-	boundingBoxes := make([]boundingBox, 0, 8400)
+	sx := float32(originalWidth) / yoloSize
+	sy := float32(originalHeight) / yoloSize
 
-	var classID int
-	var probability float32
-
-	// Iterate through the output array, considering 8400 indices
-	for idx := 0; idx < 8400; idx++ {
-		// Iterate through 1 class (was 80) and find the class with the highest probability
-		probability = -1e9
-		for col := 0; col < 1; col++ {
-			currentProb := output[8400*(col+4)+idx]
-			if currentProb > probability {
-				probability = currentProb
-				classID = col
-			}
-		}
-
-		// If the probability is less than 0.5, continue to the next index
-		if probability < 0.5 {
+	candidates := make([]boundingBox, 0, 64)
+	for idx := 0; idx < numAnchors; idx++ {
+		score := output[4*numAnchors+idx]
+		if score <= confThreshold {
 			continue
 		}
-
-		// Extract the coordinates and dimensions of the bounding box
-		xc, yc := output[idx], output[8400+idx]
-		w, h := output[2*8400+idx], output[3*8400+idx]
-		x1 := (xc - w/2) / 640 * float32(originalWidth)
-		y1 := (yc - h/2) / 640 * float32(originalHeight)
-		x2 := (xc + w/2) / 640 * float32(originalWidth)
-		y2 := (yc + h/2) / 640 * float32(originalHeight)
-
-		// Append the bounding box to the result
-		boundingBoxes = append(boundingBoxes, boundingBox{
-			label:      yoloClasses[classID],
-			confidence: probability,
-			x1:         x1,
-			y1:         y1,
-			x2:         x2,
-			y2:         y2,
+		xc, yc := output[idx], output[numAnchors+idx]
+		w, h := output[2*numAnchors+idx], output[3*numAnchors+idx]
+		candidates = append(candidates, boundingBox{
+			x1:         (xc - w/2) * sx,
+			y1:         (yc - h/2) * sy,
+			x2:         (xc + w/2) * sx,
+			y2:         (yc + h/2) * sy,
+			confidence: score,
 		})
 	}
 
-	// Sort the bounding boxes by probability
-	sort.Slice(boundingBoxes, func(i, j int) bool {
-		return boundingBoxes[i].confidence < boundingBoxes[j].confidence
+	// Highest score first, so NMS keeps the best box of each overlapping group.
+	sort.Slice(candidates, func(i, j int) bool {
+		return candidates[i].confidence > candidates[j].confidence
 	})
 
-	// Define a slice to hold the final result
-	mergedResults := make([]boundingBox, 0, len(boundingBoxes))
-
-	// Iterate through sorted bounding boxes, removing overlaps
-	for _, candidateBox := range boundingBoxes {
-		overlapsExistingBox := false
-		for _, existingBox := range mergedResults {
-			if (&candidateBox).iou(&existingBox) > 0.7 {
-				overlapsExistingBox = true
+	kept := make([]boundingBox, 0, len(candidates))
+	for _, c := range candidates {
+		overlaps := false
+		for k := range kept {
+			if c.iou(&kept[k]) > iouThreshold {
+				overlaps = true
 				break
 			}
 		}
-		if !overlapsExistingBox {
-			mergedResults = append(mergedResults, candidateBox)
+		if !overlaps {
+			kept = append(kept, c)
 		}
 	}
-
-	// This will still be in sorted order by confidence
-	return mergedResults
+	return kept
 }
