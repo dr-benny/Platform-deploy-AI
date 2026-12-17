@@ -15,10 +15,10 @@ YOLOv8n (PyTorch) finds the cells and DenseNet121 (Keras/TensorFlow) classifies 
 | Pipeline | Time |
 |---|---|
 | Naive (one classifier call per cell) | 60.03 s |
-| Batched classification | 14.93 s (4.0×) |
+| Batched classification + single-class YOLOv8n | 14.93 s (4.0×) |
 | ONNX Runtime + 8 CPU threads | **6.97 s (8.6×)** |
 
-The bottleneck was per-cell call overhead, not compute. The optimized two-stage pipeline ends up faster than single-stage YOLOv8n.
+The bottleneck was per-cell call overhead, not compute. Every step is in the [research notebooks](https://github.com/dr-benny/cervical-cell-detection-research).
 
 ## How the service works
 
