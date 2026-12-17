@@ -15,6 +15,9 @@ type boundingBox struct {
 	class          int     // 1 if classProb > 0.5, else 0
 }
 
+// classNames maps the DenseNet121 output class to its label.
+var classNames = [2]string{"normal", "abnormal"}
+
 func (b *boundingBox) iou(other *boundingBox) float32 {
 	x1 := max(b.x1, other.x1)
 	y1 := max(b.y1, other.y1)

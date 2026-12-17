@@ -11,8 +11,8 @@ import (
 
 const fontPath = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
-// drawBoxes draws each cell's box, colored by class (green = class 0,
-// magenta = class 1, the same colors as the research notebooks), and
+// drawBoxes draws each cell's box, colored by class (green = normal,
+// magenta = abnormal, the same colors as the research notebooks), and
 // writes the result as a JPEG.
 func drawBoxes(img image.Image, w io.Writer, boxes []boundingBox) error {
 	dc := gg.NewContextForImage(img)
@@ -29,7 +29,7 @@ func drawBoxes(img image.Image, w io.Writer, boxes []boundingBox) error {
 		dc.Stroke()
 
 		if fontLoaded {
-			label := fmt.Sprintf("%d (%.2f)", box.class, box.classProb)
+			label := fmt.Sprintf("%s %.2f", classNames[box.class], box.classProb)
 			dc.DrawStringAnchored(label, float64(box.x1)+2, float64(box.y1)-4, 0, 0)
 		}
 	}

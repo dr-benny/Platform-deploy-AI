@@ -1,11 +1,11 @@
 # Cervical Cell Detection API (Go + ONNX Runtime)
 
-A Go web service that runs a two-stage cervical cell pipeline on the CPU with **ONNX Runtime**. A fine-tuned **YOLOv8n** model finds every cell in a Pap smear image, then **DenseNet121** classifies all of them in one batched call. Requests run concurrently on a pool of model sessions.
+A Go web service that runs a two-stage cervical cell pipeline on the CPU with **ONNX Runtime**. A fine-tuned **YOLOv8n** model finds every cell in a Pap smear image, then **DenseNet121** classifies each one as **normal** or **abnormal**, all in one batched call. Requests run concurrently on a pool of model sessions.
 
 This is the serving side of my research *Optimized YOLOv8 + DenseNet Pipeline for Fast Cervical Cell Detection* (ICSEC 2025, IEEE Xplore), done at Universitas YARSI, Indonesia.
 
 <p align="center">
-  <img src="result.jpg" width="480" alt="Pap smear image with each detected cell boxed: green for class 0, magenta for class 1, each with its classifier probability">
+  <img src="result.jpg" width="480" alt="Pap smear image with each detected cell boxed: green for normal, magenta for abnormal, each with its classifier probability">
 </p>
 
 ## Research results
@@ -24,7 +24,7 @@ The bottleneck was per-cell call overhead, not compute. The optimized two-stage 
 
 1. `POST /detect` or `/detect.json` receives an image (JPEG or PNG).
 2. **Detect.** The image is resized to 640×640 and YOLOv8n outputs `1×5×8400` candidates. Boxes scoring under 0.25 are dropped and overlaps above 0.45 IoU are removed with non-max suppression.
-3. **Classify.** Every box is cropped from the original image and resized to 90×90. All crops go to DenseNet121 as one `N×90×90×3` batch. A probability above 0.5 means class 1.
+3. **Classify.** Every box is cropped from the original image and resized to 90×90. All crops go to DenseNet121 as one `N×90×90×3` batch. The output is the probability that the cell is abnormal: above 0.5 is labeled abnormal (class 1), otherwise normal (class 0).
 4. **Respond.** Return the image with boxes drawn on it, or the cells as JSON.
 
 Resizing uses the same bilinear sampling as OpenCV's `cv2.resize`, so results match the Python research pipeline. On identical pixels (PNG input), every box matches and class probabilities differ by at most 0.03. With JPEG input the difference is a little larger, because Go's JPEG decoder produces slightly different pixels from OpenCV's.
@@ -68,7 +68,7 @@ curl -F image=@samples/<image>.jpg http://localhost:8080/detect.json
 ```
 
 ```json
-{"width":640,"height":640,"cells":[{"box":[570.1,567.2,613.9,626.0],"confidence":0.836,"class":0,"class_prob":0.001}, ...]}
+{"width":640,"height":640,"cells":[{"box":[570.1,567.2,613.9,626.0],"confidence":0.836,"class":0,"label":"normal","class_prob":0.001}, ...]}
 ```
 
 | Variable | Default | Purpose |

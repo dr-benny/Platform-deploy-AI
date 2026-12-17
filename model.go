@@ -208,7 +208,7 @@ func cropBatch(img *image.RGBA, boxes []boundingBox) []float32 {
 }
 
 // classify runs DenseNet121 once on all crops and fills in each box's
-// class probability and label.
+// class probability and class (0 = normal, 1 = abnormal).
 func (p *Pipeline) classify(img *image.RGBA, boxes []boundingBox) error {
 	if len(boxes) == 0 {
 		return nil

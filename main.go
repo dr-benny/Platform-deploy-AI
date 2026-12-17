@@ -19,6 +19,7 @@ type cellJSON struct {
 	Box        [4]float32 `json:"box"` // x1, y1, x2, y2 in original pixels
 	Confidence float32    `json:"confidence"`
 	Class      int        `json:"class"`
+	Label      string     `json:"label"` // "normal" or "abnormal"
 	ClassProb  float32    `json:"class_prob"`
 }
 
@@ -82,6 +83,7 @@ func detectJSONHandler(w http.ResponseWriter, r *http.Request) {
 			Box:        [4]float32{b.x1, b.y1, b.x2, b.y2},
 			Confidence: b.confidence,
 			Class:      b.class,
+			Label:      classNames[b.class],
 			ClassProb:  b.classProb,
 		}
 	}
